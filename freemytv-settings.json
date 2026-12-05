@@ -1,0 +1,30 @@
+{
+ "freemytv": 1,
+ "settings": {
+  "topContent": "picks",
+  "appFolders": true,
+  "androidapps": true,
+  "coin2": false,
+  "coin1": true,
+  "blur": 2,
+  "forecast": "days",
+  "clock": "12",
+  "statusicons": true,
+  "shelf": "com.google.android.youtube.tv,com.aynaott.apps,com.alphainventor.filemanager,com.android.vending,com.vstv.tv.assistant,com.android.tv.settings,com.internet.tvbrowser",
+  "quotes": true,
+  "shelfRecent": false,
+  "sounds": false,
+  "burnin": false,
+  "coin0": true,
+  "weather": true,
+  "temperature": "C",
+  "theme": "light",
+  "recents": "off",
+  "topButtons": "settings,network,source,media",
+  "cornerclock": true,
+  "language": "en",
+  "city": "Bhabaniganj",
+  "latitude": "24.64173",
+  "longitude": "88.77792"
+ }
+}
