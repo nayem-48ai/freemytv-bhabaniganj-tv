@@ -158,8 +158,10 @@ final class RemoteKeys {
         int keyCode = TCL && e.getKeyCode() == KEY_YOUTUBE_TCL ? Prefs.KEY_YOUTUBE
                 : TCL && e.getKeyCode() == KEY_SETTINGS_TCL ? Prefs.KEY_TCL_SETTINGS : e.getKeyCode();
         // Off: leave the Netflix button to the TV (its normal behaviour).
-        if (HIDPT && (keyCode == KEY_HIDPT_NETFLIX || keyCode == KEY_HIDPT_NETFLIX_ALT)
-                && !Prefs.netflixToWala()) return false;
+        if (HIDPT && (keyCode == KEY_HIDPT_NETFLIX || keyCode == KEY_HIDPT_NETFLIX_ALT)) {
+            AppLog.w("onKey: HIDPT netflix key, netflixtowala=" + Prefs.netflixToWala());
+            if (!Prefs.netflixToWala()) return false;
+        }
         if (JVC_SKYWORTH) {
             if (SkyworthRemote.settings(keyCode)) keyCode = Prefs.KEY_JVC_SETTINGS;
             else if (SkyworthRemote.shortcut(keyCode, e.getScanCode())) keyCode = Prefs.KEY_JVC_SHORTCUT;
