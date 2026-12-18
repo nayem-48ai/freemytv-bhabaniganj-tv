@@ -30,7 +30,7 @@ final class Prefs {
 
     /** Remote keys we handle, with the app each opens until the user picks another. Codes read from the TCL's log. */
     static final int KEY_NETFLIX = 4062, KEY_YOUTUBE = 190, KEY_PRIME = 4099, KEY_TCL_CHANNEL = 4020;
-    /** HiDPT/HiSilicon remote's Netflix button (key 2020 from the keymapper, 585 from Vendor_0001_Product_0001.kl). */
+    /** HiDPT remote's Netflix button (Vendor_0001_Product_0001.kl: key 585 VS_APP_NETFLIX). */
     static final int KEY_HIDPT_NETFLIX = RemoteKeys.KEY_HIDPT_NETFLIX;
     /** TCL's Settings button: NOTIFICATION, which only Google TV's home app (off in our mode) answers. */
     static final int KEY_TCL_SETTINGS = KeyEvent.KEYCODE_NOTIFICATION;
@@ -347,10 +347,6 @@ final class Prefs {
     /** Burn-in protection (BurnIn): the home screen and the settings step a few pixels every 90 s. Off until turned on. */
     static boolean burnIn() { return sp().getBoolean("burnin", false); }
     static void setBurnIn(boolean on) { put("burnin", on); }
-
-    /** Netflix button should open WalaTV (key 2020/585) when true. When false, the button is left to the TV's normal behavior. */
-    static boolean netflixToWala() { return sp().getBoolean("netflixtowala", true); }
-    static void setNetflixToWala(boolean on) { put("netflixtowala", on); }
 
     /** The drawer's Bluetooth audio group: paired speakers and headphones, connected or not (off by default). */
     static boolean bluetoothAudio() { return sp().getBoolean("bluetoothaudio", false); }
