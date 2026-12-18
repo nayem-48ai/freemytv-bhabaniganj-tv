@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="plan">paid</string>
+    <boolean name="activated" value="true" />
+    <long name="install_time" value="1797591963000" />
+    <long name="activated_at" value="1797592875000" />
+    <string name="license_key">WT-PAID-0000-0000</string>
+    <string name="license">WT-PAID-0000-0000</string>
+    <boolean name="registered" value="true" />
+    <boolean name="confirmed" value="true" />
+    <boolean name="deactivated" value="false" />
+    <string name="source">paid</string>
+</map>

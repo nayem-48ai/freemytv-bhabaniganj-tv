@@ -39,6 +39,8 @@ final class RemoteKeys {
     private RemoteKeys() {}
 
     /** Some TCL remotes (BT_RC833) send TCL's own YouTube key instead of BUTTON_3: the same button. */
+    /** HiDPT / HiSilicon TV boxes (hi352l): the remote's Netflix key is a vendor code in Vendor_0001_Product_0001.kl. */
+    static final int KEY_HIDPT_NETFLIX = 585;
     private static final int KEY_YOUTUBE_TCL = 4065;
     /**
      * TCL's Android 11 (Smart TV Pro, remote TCL_RC902V) sends its Settings button as TCL's own TCL_SET (Linux key 233)
@@ -53,7 +55,7 @@ final class RemoteKeys {
      * Vestel builds TVs sold under other brands (F&U...), so BRAND varies: check the maker too.
      */
     static final boolean TCL = is("TCL"), VESTEL = is("Vestel"), KTC = is("KTC"), SONY = is("Sony"), FORMOVIE = is("Formovie"),
-            HISENSE = is("Hisense");
+            HISENSE = is("Hisense"), HIDPT = is("HiDPT") || is("Hisilicon") || "hi352l".equals(Build.MODEL);
     static final boolean CHROMECAST_SABRINA = SabrinaRemote.supported(Build.DEVICE, Build.MODEL);
     static final boolean GOOGLE_STREAMER = is("Google") && Build.MODEL.equals("Google TV Streamer");
     /**
@@ -107,7 +109,7 @@ final class RemoteKeys {
     private static long lastDown;
 
     static boolean supported() {
-        return TCL || STEM_NETFLIX || KTC || SONY || XIAOMI || XIAOMI_AFKR0 || HISENSE || CHROMECAST_SABRINA
+        return TCL || STEM_NETFLIX || KTC || SONY || XIAOMI || XIAOMI_AFKR0 || HISENSE || HIDPT || CHROMECAST_SABRINA
                 || GOOGLE_STREAMER || ONN || JVC_SKYWORTH || PHILIPS_GTV;
     }
 

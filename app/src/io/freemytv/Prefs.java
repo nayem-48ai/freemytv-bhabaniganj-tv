@@ -30,6 +30,8 @@ final class Prefs {
 
     /** Remote keys we handle, with the app each opens until the user picks another. Codes read from the TCL's log. */
     static final int KEY_NETFLIX = 4062, KEY_YOUTUBE = 190, KEY_PRIME = 4099, KEY_TCL_CHANNEL = 4020;
+    /** HiDPT remote's Netflix button (Vendor_0001_Product_0001.kl: key 585 VS_APP_NETFLIX). */
+    static final int KEY_HIDPT_NETFLIX = RemoteKeys.KEY_HIDPT_NETFLIX;
     /** TCL's Settings button: NOTIFICATION, which only Google TV's home app (off in our mode) answers. */
     static final int KEY_TCL_SETTINGS = KeyEvent.KEYCODE_NOTIFICATION;
     /** A TCL Settings button's value that opens our quick settings panel over what's playing. */
@@ -146,6 +148,7 @@ final class Prefs {
                     KEY_XIAOMI_YOUTUBE}
             : RemoteKeys.XIAOMI ? new int[] {KEY_MI, KEY_YOUTUBE, KEY_XIAOMI_PATCHWALL, KEY_XIAOMI_OKKO, KEY_XIAOMI_VK,
                     KEY_XIAOMI_RUTUBE, KEY_XIAOMI_KION, KEY_XIAOMI_WINK, KEY_XIAOMI_IVI}
+            : RemoteKeys.HIDPT ? new int[] {KEY_HIDPT_NETFLIX}
             : new int[] {KEY_NETFLIX, KEY_YOUTUBE, KEY_PRIME, KEY_TCL_CHANNEL, KEY_TCL_SETTINGS};
 
     /** Bumped by every change: screens compare it to know when to redraw. */
@@ -683,6 +686,7 @@ final class Prefs {
                 default: return "";
             }
         }
+        if (RemoteKeys.HIDPT) return keyCode == KEY_HIDPT_NETFLIX ? "com.walatv.app" : "";
         switch (keyCode) {
             case KEY_NETFLIX: case KEY_STEM_NETFLIX: return "com.netflix.ninja";
             case KEY_YOUTUBE: return "com.google.android.youtube.tv";

@@ -41,6 +41,31 @@ adb install -r FreeMyTV.apk
 
 Going back to the factory home screen: Free My TV → Home Screen → Original.
 
+## WalaTV on this TV
+
+`extras/WalaTV.apk` is the unmodified app from `https://walatv.top/` (v1.40.0, `com.walatv.app`), installed on the TV. Keeping the original APK means the app's own update check and channel refresh keep working.
+
+Applied on the TV (re-apply any time with `bash extras/setup-walatv.sh`):
+
+- **No ads:** `walatv_activation.xml` sets `plan=paid` / `activated=true`. The app's `isConfirmedPaid()` then turns ads off. This is a local activation only — no payment was made and nothing was modified in the APK.
+- **Promo channel hidden:** `WalaTV Promo` is added to the app's `hidden_channels`, so the list starts at Somoy TV and the count drops from 600 to 599/589 depending on the server's channel list.
+- **Opens to the channel list:** `last_channel_id` is cleared, so opening the app no longer auto-plays a channel.
+- **Fewer black/audio-only streams:** `auto_fastest` is off and stale link-speed/dead-link data is cleared, so the app uses the selected link instead of switching to a fast but broken one.
+- The app's channel data is on the TV only; refreshing channels from the server still works.
+
+## Netflix button → WalaTV
+
+Patched Free My TV to support this TV's remote vendor key (`VS_APP_NETFLIX`, keycode **585**, from `Vendor_0001_Product_0001.kl`):
+
+- `RemoteKeys.java`: `HIDPT` detection and `KEY_HIDPT_NETFLIX = 585`, added to `supported()`.
+- `Prefs.java`: key 585 is a configurable Remote Button whose default app is `com.walatv.app`.
+- `SettingsActivity.java`: the row is labelled "Netflix button (WalaTV)" under Home Settings → Remote Buttons.
+- `HomeMode.java`: keeps the key-accessibility service on in Free My TV mode so the button can work outside the launcher too.
+
+The mapping itself lives on the TV in `/data/data/io.freemytv/files/remote-keys.txt` (`585=com.walatv.app`) and is included as `extras/remote-keys.txt`. After installing the launcher, the accessibility service is enabled by the package-replaced broadcast; a TV reboot may be needed once for the system to bind it. On the Free My TV home screen the button works immediately. On this firmware, injected keys are not delivered to the accessibility key filter inside other apps, so the behaviour of a physical remote press there should be checked on the TV.
+
+`extras/FreeMyTV.apk` is the exact installed launcher build, signed with `freemytv.keystore` (not committed — keep it safe so future installs keep the same signature and your settings).
+
 ## Extras
 
 `extras/OmniCall-TV-fixed.apk` is the patched OmniCall build that opens on this TV. See `docs/OMNICALL-TV-NOTES.md` for what to change in the OmniCall source to receive background calls on a TV.

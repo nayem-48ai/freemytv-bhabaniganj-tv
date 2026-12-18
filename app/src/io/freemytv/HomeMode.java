@@ -745,7 +745,7 @@ final class HomeMode {
     static void ensureRemoteServiceNow(Context app) {
         if (!RemoteKeys.supported() || !FREE.equals(state(app).optString("mode"))) return;
         try (Adb adb = Adb.connect(app, 10_000, null)) {
-            remoteService(app, adb, RemoteKeys.serviceWanted());
+            remoteService(app, adb, true);   // keep the key filter on for the mapped Netflix button
         } catch (IOException e) {
             AppLog.w("remote buttons service: " + e.getMessage());
         }
