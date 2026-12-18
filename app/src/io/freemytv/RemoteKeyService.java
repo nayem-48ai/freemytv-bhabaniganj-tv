@@ -27,18 +27,31 @@ public class RemoteKeyService extends AccessibilityService {
 
     @Override protected void onServiceConnected() {
         super.onServiceConnected();
-        if (!HomeMode.AMAZON) return;
-        // No remote button is ours on Fire TV, so the key filter goes: the system never waits for this service on a key
-        // there, and no volume key is filtered (on TCL's Android 11 a filter alone made one press move two steps, #325).
-        if (!RemoteKeys.supported()) {
+        if (HomeMode.AMAZON) {
+            // No remote button is ours on Fire TV, so the key filter goes: the system never waits for this service on a key
+            // there, and no volume key is filtered (on TCL's Android 11 a filter alone made one press move two steps, #325).
+            if (!RemoteKeys.supported()) {
+                try {
+                    AccessibilityServiceInfo info = getServiceInfo();
+                    if (info != null && (info.flags & AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS) != 0) {
+                        info.flags &= ~AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
+                        setServiceInfo(info);
+                    }
+                } catch (RuntimeException e) {
+                    AppLog.w("key filter: " + e);
+                }
+            }
+        } else if (RemoteKeys.HIDPT) {
+            // Ensure key filter is enabled for HIDPT/HiSilicon so Netflix button (2020/585) is intercepted
             try {
                 AccessibilityServiceInfo info = getServiceInfo();
-                if (info != null && (info.flags & AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS) != 0) {
-                    info.flags &= ~AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
+                if (info != null && (info.flags & AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS) == 0) {
+                    info.flags |= AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS;
                     setServiceInfo(info);
+                    AppLog.w("RemoteKeyService: enabled key filter for HIDPT");
                 }
             } catch (RuntimeException e) {
-                AppLog.w("key filter: " + e);
+                AppLog.w("key filter enable: " + e);
             }
         }
         // At a power-on the launcher can be up before this service, so its window change is never seen: bring the home
