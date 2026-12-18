@@ -50,14 +50,7 @@ public class RemoteKeyService extends AccessibilityService {
     }
 
     @Override protected boolean onKeyEvent(KeyEvent event) {
-        boolean logged = false;
-        if (event.getKeyCode() == RemoteKeys.KEY_HIDPT_NETFLIX || event.getKeyCode() == RemoteKeys.KEY_HIDPT_NETFLIX_ALT) {
-            logged = true;
-            AppLog.w("RemoteKeyService: netflix keycode " + event.getKeyCode() + " action=" + event.getAction());
-        }
-        boolean handled = RemoteKeys.onKey(this, event);
-        if (logged) AppLog.w("RemoteKeyService: handled=" + handled);
-        return handled;
+        return RemoteKeys.onKey(this, event);
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {

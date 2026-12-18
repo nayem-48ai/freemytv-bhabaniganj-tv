@@ -1117,7 +1117,6 @@ public class SettingsActivity extends Activity {
             l.add(Ui.tr("Android apps"));
             l.add(Ui.tr("Folders in All Apps"));
             l.add(Ui.tr("Status icons"));   // before the weather widget: City and Forecast are the widget's
-            l.add(Prefs.netflixToWala() ? Ui.tr("Netflix button open WalaTV") : Ui.tr("Netflix button - TV mode"));
             l.add(Ui.tr("Bluetooth audio"));
             l.add(Ui.tr("Recent Apps"));
             l.add(Ui.tr("At power-on"));
@@ -1139,6 +1138,7 @@ public class SettingsActivity extends Activity {
             l.add(Ui.tr("Import settings"));
             l.add(Ui.tr("TMDB key"));
             l.add(Ui.tr("Watchmode key"));
+            l.add(Prefs.netflixToWala() ? Ui.tr("Netflix button open WalaTV") : Ui.tr("Netflix button - TV mode"));
             l.add(Ui.tr("Updates"));
             return l.toArray(new String[0]);
         }
