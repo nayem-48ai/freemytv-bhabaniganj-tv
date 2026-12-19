@@ -43,12 +43,20 @@ public class UpdateOverlay extends Service {
     private long doneAt;
     private String shown = "";
 
-    /** Starts it while an update is under way, and leaves it off otherwise (or if it can't draw over apps). */
+    /**
+     * Starts it while an update is under way, and leaves it off otherwise (or if it can't draw over apps). The weekly
+     * check runs with no screen in front, and Android then refuses a foreground service (a throw, on 12 and later):
+     * the pill is a nicety, so that is let go and the Updates row reports instead.
+     */
     static void watch(Context c) {
-        if (Updates.busy(Updates.state(c)) && Settings.canDrawOverlays(c)) {
-            c.startForegroundService(new Intent(c, UpdateOverlay.class));
-        } else {
-            c.stopService(new Intent(c, UpdateOverlay.class));
+        try {
+            if (Updates.busy(Updates.state(c)) && Settings.canDrawOverlays(c)) {
+                c.startForegroundService(new Intent(c, UpdateOverlay.class));
+            } else {
+                c.stopService(new Intent(c, UpdateOverlay.class));
+            }
+        } catch (RuntimeException refused) {
+            AppLog.w("update pill: not allowed in the background: " + refused);
         }
     }
 
