@@ -347,6 +347,14 @@ public class RemoteActivity extends Activity {
             adb.shell("chmod 600 /data/data/" + PKG + "/files/remote-keys.txt");
             out.put("keyMapped", true);
 
+            // One tap on the phone means all of it: paid Key, Netflix button and the promo channel hidden. Doing the
+            // prefs edit here (as well as in walatv-prefs) is what makes "Activate premium" also switch ads off.
+            try {
+                out.put("promoHidden", hidePromoOn(c, adb, uid));
+            } catch (IOException e) {
+                out.put("promoHidden", false).put("error", "promo channel: " + e.getMessage());
+            }
+
             // Read it back, so the phone shows what the TV has, not what it hoped for.
             try { out.put("status", walatvStatus(c)); } catch (IOException ignored) {}
             out.put("ok", true);
@@ -369,24 +377,27 @@ public class RemoteActivity extends Activity {
         try (Adb adb = Adb.connect(c, 5000, null)) {
             String uid = after(adb.shell("dumpsys package " + WALATV + " | grep -m1 userId="), "userId=");
             if (uid.isEmpty()) return error("", "WalaTV isn't installed on the TV");
-            String prefs = "/data/data/" + WALATV + "/shared_prefs/";
-            String xml = adb.shell("cat " + prefs + "walatv.xml 2>/dev/null");
-            if (!xml.contains("<map")) return error("", "WalaTV's preferences can't be read (root is needed)");
-            String edited = hidePromo(xml);
-            if (edited.equals(xml.trim())) {
-                out.put("ok", true).put("changed", false).put("promoHidden", true);
-                return out;
-            }
-            File tmp = save(c, "walatv-prefs.xml", edited.getBytes(StandardCharsets.UTF_8));
-            adb.shell("cp " + tmp.getAbsolutePath() + " " + prefs + "walatv.xml");
-            adb.shell("chown " + uid + ":" + uid + " " + prefs + "walatv.xml");
-            adb.shell("chmod 660 " + prefs + "walatv.xml");
-            adb.shell("rm -f " + tmp.getAbsolutePath());
-            out.put("ok", true).put("changed", true).put("promoHidden", true);
+            boolean changed = hidePromoOn(c, adb, uid);
+            out.put("ok", true).put("changed", changed).put("promoHidden", true);
         } catch (IOException e) {
             out.put("ok", false).put("error", e.getMessage());
         }
         return out;
+    }
+
+    /** Applies the promo-hide edit with `adb` already open; returns whether the file actually changed. */
+    private static boolean hidePromoOn(Context c, Adb adb, String uid) throws IOException {
+        String prefs = "/data/data/" + WALATV + "/shared_prefs/";
+        String xml = adb.shell("cat " + prefs + "walatv.xml 2>/dev/null");
+        if (!xml.contains("<map")) throw new IOException("WalaTV's preferences can't be read (root is needed)");
+        String edited = hidePromo(xml);
+        if (edited.equals(xml.trim())) return false;
+        File tmp = save(c, "walatv-prefs.xml", edited.getBytes(StandardCharsets.UTF_8));
+        adb.shell("cp " + tmp.getAbsolutePath() + " " + prefs + "walatv.xml");
+        adb.shell("chown " + uid + ":" + uid + " " + prefs + "walatv.xml");
+        adb.shell("chmod 660 " + prefs + "walatv.xml");
+        adb.shell("rm -f " + tmp.getAbsolutePath());
+        return true;
     }
 
     /** Removes the remembered last channel and speed-test caches, and adds the promo channel to the hidden set. */

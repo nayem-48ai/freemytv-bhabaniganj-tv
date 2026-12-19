@@ -76,4 +76,8 @@ jobs:
             3.0 (17): WalaTV ops now parse `userId=` from dumpsys correctly (the old XML helper always returned empty,
             so activation and promo-hide always failed even with WalaTV installed). The TV's app icon opens HomeActivity
             instead of SettingsActivity: boots, power-on and "recent" tiles never land on the settings screen again.
+
+            3.1 (18): "Activate premium" now hides the promo channel and turns off auto-fastest in the same op, so one tap
+            gives paid Key, ads off and no promo. The app icon in Original mode hands the TV back to its own home instead
+            of drawing ours.
           fail_on_unmatched_files: true

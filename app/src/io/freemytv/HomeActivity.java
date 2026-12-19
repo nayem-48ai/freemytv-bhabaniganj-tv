@@ -33,6 +33,22 @@ public class HomeActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // The TV's app icon is a shortcut to the home screen, not a request to take the TV over. In Original mode let the
+        // TV's own home (the last source, its launcher) answer instead; only Free My TV mode draws our home from an icon.
+        Intent launch = getIntent();
+        if (launch != null && Intent.ACTION_MAIN.equals(launch.getAction())
+                && launch.hasCategory(Intent.CATEGORY_LAUNCHER)
+                && !HomeMode.FREE.equals(HomeMode.state(this).optString("mode", HomeMode.ORIGINAL))) {
+            Intent tvHome = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+            tvHome.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                startActivity(tvHome);
+            } catch (RuntimeException ignored) {
+                // no other home answers: falling through draws ours, which is still better than a blank screen
+            }
+            finish();
+            return;
+        }
         // Fire TV: HomeActivity answers HOME too, but its manifest entry keeps resumeWhilePausing, which on Fire OS
         // leaves window focus on Amazon's paused launcher. Hand every launch to FireHomeActivity, the Fire TV home.
         if (HomeMode.AMAZON && !(this instanceof FireHomeActivity)) {
