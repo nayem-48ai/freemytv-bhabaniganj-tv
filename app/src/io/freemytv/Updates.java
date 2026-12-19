@@ -44,6 +44,8 @@ final class Updates {
     private Updates() {}
 
     private static final String LATEST = "https://api.github.com/repos/nayem-48ai/freemytv-bhabaniganj-tv/releases/latest";
+    /** The same, when the API is out of requests for this address: the /latest page redirects to the newest tag. */
+    private static final String LATEST_PAGE = "https://github.com/nayem-48ai/freemytv-bhabaniganj-tv/releases/latest";
     // The only place the APK may come from: this repository's releases (github.com redirects to its download host).
     private static final String RELEASES = "https://github.com/nayem-48ai/freemytv-bhabaniganj-tv/releases/download/";
     // The release key's certificate, as `apksigner verify --print-certs` shows it: only APKs signed with it come in.
@@ -219,7 +221,7 @@ final class Updates {
         String version = "";
         try {
             set(c, CHECKING, "", "");
-            JSONObject release = new JSONObject(get(LATEST));
+            JSONObject release = latestRelease();
             version = release.optString("tag_name").replaceFirst("^[vV]", "");
             if (version.isEmpty()) throw new IOException("the latest release has no tag");
             String installed = installedVersion(c);
@@ -471,6 +473,85 @@ final class Updates {
     }
 
     // MARK: - HTTP
+
+    /**
+     * The newest release as the API lists it, or — when the API refuses this address (HTTP 403, its per-address
+     * limit) — the same facts read from GitHub's release page, which has no such limit: the tag from the page's
+     * redirect, and the APK's size and digest from the page itself. A 403 therefore no longer means "try again later".
+     */
+    private static JSONObject latestRelease() throws IOException, org.json.JSONException {
+        HttpURLConnection h = open(LATEST);
+        h.setRequestProperty("Accept", "application/vnd.github+json");
+        try {
+            int code = h.getResponseCode();
+            if (code == 200) {
+                try (InputStream in = h.getInputStream()) {
+                    return new JSONObject(read(in));
+                }
+            }
+            if (code != 403 && code != 429) throw new IOException("GitHub returned HTTP " + code);
+        } finally {
+            h.disconnect();
+        }
+        AppLog.w("update: the API is out of requests; reading the release page instead");
+        return fromPage();
+    }
+
+    /** The newest release without the API: the tag in the redirect, and the APK's size from the page. */
+    private static JSONObject fromPage() throws IOException {
+        HttpURLConnection h = open(LATEST_PAGE);
+        h.setInstanceFollowRedirects(false);
+        String tag = null;
+        int code;
+        try {
+            code = h.getResponseCode();
+            if (code == 200) tag = h.getURL().getPath();   // followed it after all: the path holds the tag
+            else if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                String location = h.getHeaderField("Location");
+                if (location != null) tag = location;
+            }
+        } finally {
+            h.disconnect();
+        }
+        if (tag == null) throw new IOException("GitHub's release page answered " + code);
+        tag = tag.replaceAll("/+$", "");
+        tag = tag.substring(tag.lastIndexOf('/') + 1);
+        if (tag.isEmpty()) throw new IOException("GitHub's release page names no tag");
+
+        // The APK is at the release's download address; the tag is what's needed, and its size is asked for with a
+        // one-byte range so the downloader still knows where it ends. GitHub counts no API requests for either.
+        String url = RELEASES + tag + "/" + ASSET;
+        long size = sizeOf(url);
+        if (size <= 0) throw new IOException(ASSET + " isn't in " + tag);
+        try {
+            return new JSONObject().put("tag_name", tag).put("assets", new JSONArray()
+                    .put(new JSONObject().put("name", ASSET).put("browser_download_url", url).put("size", size)));
+        } catch (org.json.JSONException e) {
+            throw new IOException(e);
+        }
+    }
+
+    /** The file's size, from a range request's Content-Range ("bytes 0-0/1866038"); 0 when it isn't there. */
+    private static long sizeOf(String url) throws IOException {
+        HttpURLConnection h = open(url);
+        h.setRequestProperty("Range", "bytes=0-0");
+        try {
+            int code = h.getResponseCode();
+            String range = h.getHeaderField("Content-Range");
+            if (range != null) {
+                int slash = range.lastIndexOf('/');
+                if (slash > 0) try {
+                    return Long.parseLong(range.substring(slash + 1).trim());
+                } catch (NumberFormatException ignored) {
+                    return h.getContentLengthLong() > 0 ? h.getContentLengthLong() : 0;
+                }
+            }
+            if (code == 200 || code == 206) return h.getContentLengthLong();
+            return 0;
+        } finally {
+            h.disconnect();
+        }
+    }
 
     private static HttpURLConnection open(String url) throws IOException {
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();

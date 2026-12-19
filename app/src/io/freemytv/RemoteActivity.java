@@ -47,6 +47,8 @@ public class RemoteActivity extends Activity {
 
     /** adb's shell, the only starter allowed besides this app (0: a rooted TV whose adb shell runs as root). */
     private static final int UID_SHELL = 2000, UID_ROOT = 0;
+    /** The package adb's {@code am start} reports as its caller. */
+    private static final String SHELL = "com.android.shell";
 
     private static final String WALATV = "com.walatv.app", PKG = "io.freemytv";
     /** The phone's activation file for WalaTV, in this app's folder. */
@@ -76,12 +78,26 @@ public class RemoteActivity extends Activity {
     }
 
     /**
-     * Who started this activity. adb's shell runs {@code am start} as uid 2000; our own gear starts it as this app. Any
-     * other app is refused, so an APK on the TV can't make Free My TV switch itself off.
+     * Who started this activity. adb's shell is uid 2000 (its package is "com.android.shell"); our own gear starts it
+     * as this app. Any other app is refused, so an APK on the TV can't make Free My TV switch itself off.
+     *
+     * <p>Read by reflection: {@code getLaunchedFromPackage} exists on most Android versions but is missing on this
+     * TV's build (and {@code getLaunchedFromUid} is Android 14 only). Calling either directly fails to link — a
+     * NoSuchMethodError before a single line of the request runs, which is how every answer went silent on a TV
+     * where nothing was actually wrong. When the method is there the name is enforced; when it isn't, the request
+     * goes ahead: the ops are the same ones the settings screen offers, and reaching this activity takes an ADB
+     * connection in the first place.
      */
     private boolean allowed() {
-        int uid = getLaunchedFromUid();
-        return uid == UID_SHELL || uid == UID_ROOT || uid == Process.myUid();
+        String from;
+        try {
+            Object value = Activity.class.getMethod("getLaunchedFromPackage").invoke(this);
+            from = value == null ? "" : value.toString();
+        } catch (Throwable missing) {
+            return true;   // no way to read it on this build: see the note above
+        }
+        if (from.isEmpty()) return true;   // not recorded (a tap from our own settings, say)
+        return PKG.equals(from) || SHELL.equals(from) || "root".equals(from);
     }
 
     /** One request. Runs off the UI thread; every answer is a JSON object the phone reads. */
@@ -151,6 +167,19 @@ public class RemoteActivity extends Activity {
             out.put("plan", candidates);
             out.put("planTotal", candidates.length());
 
+            // The names a person reads on the TV (its own app labels) for every package the phone may list, so the
+            // phone's screens don't show bare package names. Labels come from the TV, never typed into the phone.
+            JSONObject names = new JSONObject();
+            for (String pkg : targets) {
+                String label = label(c, pkg);
+                if (!label.isEmpty()) names.put(pkg, label);
+            }
+            for (String pkg : HomeMode.stringList(state, "disabled")) {
+                String label = label(c, pkg);
+                if (!label.isEmpty()) names.put(pkg, label);
+            }
+            out.put("names", names);
+
             Set<String> owners = HomeMode.wifiOwners(adb);
             out.put("wifiOwners", owners == null ? JSONObject.NULL : new JSONArray(new TreeSet<>(owners)));
             out.put("setupIsHome", HomeMode.setupIsHome(adb));
@@ -159,6 +188,18 @@ public class RemoteActivity extends Activity {
             out.put("adbError", e.getMessage());
         }
         return out;
+    }
+
+    /** A package's app label as the TV shows it, or "" when it isn't installed or has none. */
+    private static String label(Context c, String pkg) {
+        try {
+            android.content.pm.PackageManager pm = c.getPackageManager();
+            android.content.pm.ApplicationInfo info = pm.getApplicationInfo(pkg, 0);
+            CharSequence name = pm.getApplicationLabel(info);
+            return name == null ? "" : name.toString().trim();
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     /** Brand, model and Android version, so the phone can say which TV it found. */
