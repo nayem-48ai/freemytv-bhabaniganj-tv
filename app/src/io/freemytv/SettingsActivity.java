@@ -62,7 +62,17 @@ public class SettingsActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        if (openFireHome(getIntent())) return;
+        Intent launch = getIntent();
+        // A boot, the TV's app icon or a "recent" tile must never land on the settings screen: that screen is only for
+        // a deliberate visit from Free My TV's Home, Home Settings, the phone app or an explicit ADB command.
+        if (launch != null && Intent.ACTION_MAIN.equals(launch.getAction())
+                && launch.hasCategory(Intent.CATEGORY_LAUNCHER)
+                && !launch.getBooleanExtra(EXTRA_SETTINGS, false)) {
+            startActivity(new Intent(this, HomeActivity.class));
+            finish();
+            return;
+        }
+        if (openFireHome(launch)) return;
         Watchdog.install(this);
         Updates.schedule(this);   // the week's update check, once (a fresh install has had no boot or update yet)
         Ui.init(this);

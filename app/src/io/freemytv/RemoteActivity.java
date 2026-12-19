@@ -288,7 +288,7 @@ public class RemoteActivity extends Activity {
         try (Adb adb = Adb.connect(c, 5000, null)) {
             out.put("adb", true);
             String dumpsys = adb.shell("dumpsys package " + WALATV + " | grep -m1 userId=");
-            String uid = between(dumpsys, "userId=", "");
+            String uid = after(dumpsys, "userId=");
             if (uid.isEmpty()) {
                 out.put("installed", false);
                 return out;
@@ -327,8 +327,8 @@ public class RemoteActivity extends Activity {
         JSONObject out = new JSONObject();
         File in = inPath == null || inPath.isEmpty() ? new File(externalDir(c), WALATV_IN) : new File(inPath);
         try (Adb adb = Adb.connect(c, 5000, null)) {
-            String uid = between(adb.shell("dumpsys package " + WALATV + " | grep -m1 userId="), "userId=", "");
-            String ours = between(adb.shell("dumpsys package " + PKG + " | grep -m1 userId="), "userId=", "");
+            String uid = after(adb.shell("dumpsys package " + WALATV + " | grep -m1 userId="), "userId=");
+            String ours = after(adb.shell("dumpsys package " + PKG + " | grep -m1 userId="), "userId=");
             if (uid.isEmpty() || ours.isEmpty()) return error("", "WalaTV or Free My TV isn't installed");
             String prefs = "/data/data/" + WALATV + "/shared_prefs/";
 
@@ -367,7 +367,7 @@ public class RemoteActivity extends Activity {
     private static JSONObject walatvPrefs(Context c) throws IOException, JSONException {
         JSONObject out = new JSONObject();
         try (Adb adb = Adb.connect(c, 5000, null)) {
-            String uid = between(adb.shell("dumpsys package " + WALATV + " | grep -m1 userId="), "userId=", "");
+            String uid = after(adb.shell("dumpsys package " + WALATV + " | grep -m1 userId="), "userId=");
             if (uid.isEmpty()) return error("", "WalaTV isn't installed on the TV");
             String prefs = "/data/data/" + WALATV + "/shared_prefs/";
             String xml = adb.shell("cat " + prefs + "walatv.xml 2>/dev/null");
@@ -428,6 +428,17 @@ public class RemoteActivity extends Activity {
         }
         m.appendTail(out);
         return out.toString();
+    }
+
+    /** The value after `marker` in a plain line of `dumpsys` output (eg "    userId=10051"). */
+    private static String after(String s, String marker) {
+        if (s == null) return "";
+        int at = s.indexOf(marker);
+        if (at < 0) return "";
+        String rest = s.substring(at + marker.length()).trim();
+        int end = 0;
+        while (end < rest.length() && rest.charAt(end) > ' ') end++;
+        return rest.substring(0, end).trim();
     }
 
     /** The text after `marker` in a one-line XML string element, up to the next `<` (or to `until` when given). */
