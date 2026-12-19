@@ -93,7 +93,8 @@ public class RemoteActivity extends Activity {
             case "settings-get": return settingsGet(c);
             case "settings-put": return settingsPut(c, inPath);
             case "walatv-status": return walatvStatus(c);
-            case "walatv-activate": return walatvActivate(c);
+            case "walatv-activate": return walatvActivate(c, inPath);
+            case "photo-put": return photoPut(c, inPath);
             default: return error("", "unknown op \"" + op + "\"");
         }
     }
@@ -270,9 +271,9 @@ public class RemoteActivity extends Activity {
      * root and owned by WalaTV, and the remote's Netflix button pointed at it. WalaTV's own channel preferences (the
      * hidden promo channel, auto-fastest off) are edited by the phone and pushed as walatv.xml when it sends one.
      */
-    private static JSONObject walatvActivate(Context c) throws IOException, JSONException {
+    private static JSONObject walatvActivate(Context c, String inPath) throws IOException, JSONException {
         JSONObject out = new JSONObject();
-        File in = new File(externalDir(c), WALATV_IN);
+        File in = inPath == null || inPath.isEmpty() ? new File(externalDir(c), WALATV_IN) : new File(inPath);
         try (Adb adb = Adb.connect(c, 5000, null)) {
             String uid = between(adb.shell("dumpsys package " + WALATV + " | grep -m1 userId="), "userId=", "");
             String ours = between(adb.shell("dumpsys package " + PKG + " | grep -m1 userId="), "userId=", "");
@@ -311,6 +312,36 @@ public class RemoteActivity extends Activity {
         if (start < 0) return "";
         int end = s.indexOf(until.isEmpty() ? "<" : until, start);
         return end < 0 ? "" : s.substring(start + 1, end).trim();
+    }
+
+    // MARK: - A picture from the phone (the wallpaper, My Photos)
+
+    /**
+     * Copies the picture the phone left in /data/local/tmp into the photos inbox and starts the import, so a wallpaper
+     * picked on the phone is behind the home screen without a cable: the same path tools/photos.py uses.
+     */
+    private static JSONObject photoPut(Context c, String inPath) throws IOException, JSONException {
+        JSONObject out = new JSONObject();
+        File in = inPath == null || inPath.isEmpty() ? null : new File(inPath);
+        if (in == null || !in.isFile()) return error("", "no picture to import");
+        if (in.length() > 20L << 20) return error("", "the picture is too big (20 MB at most)");
+        String name = in.getName();
+        String lower = name.toLowerCase(java.util.Locale.US);
+        if (!(lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") || lower.endsWith(".webp")))
+            return error("", "an image file (jpg, png or webp), please");
+        File inbox = c.getExternalFilesDir("photos");
+        if (inbox == null) inbox = new File(c.getFilesDir(), "inbox");
+        if (!inbox.isDirectory() && !inbox.mkdirs()) return error("", "the photos folder couldn't be made");
+        File copy = new File(inbox, "phone-" + System.currentTimeMillis() + "-" + name);
+        try (java.io.InputStream from = new java.io.FileInputStream(in);
+             FileOutputStream to = new FileOutputStream(copy)) {
+            byte[] buf = new byte[64 * 1024];
+            for (int n; (n = from.read(buf)) > 0; ) to.write(buf, 0, n);
+            to.getFD().sync();
+        }
+        Photos.importInbox(c, null);
+        out.put("ok", true).put("queued", copy.getName()).put("bytes", copy.length());
+        return out;
     }
 
     // MARK: - Files
