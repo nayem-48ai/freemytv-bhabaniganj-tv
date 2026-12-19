@@ -80,4 +80,7 @@ jobs:
             3.1 (18): "Activate premium" now hides the promo channel and turns off auto-fastest in the same op, so one tap
             gives paid Key, ads off and no promo. The app icon in Original mode hands the TV back to its own home instead
             of drawing ours.
+
+            3.2 (19): the same Original-mode guard also runs when the icon reaches an already-running home (singleTask),
+            not just a cold launch.
           fail_on_unmatched_files: true

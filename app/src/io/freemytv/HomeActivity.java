@@ -216,6 +216,21 @@ public class HomeActivity extends Activity {
     /** Home button pressed on the home screen: back to the entry state (focus on the first app, sheet closed). */
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        // The icon can reach an already-running home (singleTask): same rule as onCreate, never force ourselves over the
+        // TV's own home in Original mode.
+        if (intent != null && Intent.ACTION_MAIN.equals(intent.getAction())
+                && intent.hasCategory(Intent.CATEGORY_LAUNCHER)
+                && !HomeMode.FREE.equals(HomeMode.state(this).optString("mode", HomeMode.ORIGINAL))) {
+            Intent tvHome = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+            tvHome.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                startActivity(tvHome);
+            } catch (RuntimeException ignored) {
+                // nothing else answers HOME: stay here rather than show an empty screen
+            }
+            finish();
+            return;
+        }
         if (liveDark) {   // Home while Live TV waits for the screen: it counts as a key
             liveWaits = liveDark = false;
             hideSplash();
