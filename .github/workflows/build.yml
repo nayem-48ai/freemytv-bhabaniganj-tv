@@ -86,4 +86,7 @@ jobs:
 
             3.3 (20): the promo-hide edit keeps last_channel_id and link_idx_* so WalaTV opens the last channel the person
             was watching (its normal behaviour) instead of its own home/channel list.
+
+            3.4 (21): the WalaTV pref edit really keeps last_channel_id and link_idx_* (3.3 shipped without the source
+            change). Verified against a WalaTV profile with a saved last channel.
           fail_on_unmatched_files: true

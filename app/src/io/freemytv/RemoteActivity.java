@@ -403,9 +403,9 @@ public class RemoteActivity extends Activity {
     /** Removes the remembered last channel and speed-test caches, and adds the promo channel to the hidden set. */
     private static String hidePromo(String xml) {
         String s = xml.trim();
-        // last_channel_id (auto-play on open), dead_/spd_/link_idx_ (the measured link speeds) and spd_channels.
-        s = strip(s, "string", name -> name.equals("last_channel_id") || name.startsWith("dead_")
-                || name.startsWith("spd_") || name.startsWith("link_idx_"));
+        // Keep last_channel_id and link_idx_*: WalaTV then opens the last channel the person was watching, as it does
+        // normally. Only the measured speed caches and the promo channel are removed.
+        s = strip(s, "string", name -> name.startsWith("dead_") || name.startsWith("spd_"));
         s = strip(s, "set", name -> name.equals("spd_channels"));
 
         // auto_fastest=false: both the written form and a missing boolean are handled.
