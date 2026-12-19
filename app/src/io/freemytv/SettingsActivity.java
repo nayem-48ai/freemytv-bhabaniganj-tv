@@ -587,6 +587,7 @@ public class SettingsActivity extends Activity {
             float dt = lastNanos == 0 ? 1 / 60f : Math.min(0.05f, (now - lastNanos) / 1e9f);
             lastNanos = now;
             boolean moving = screen == MAIN && busy(); // Only the main list draws the switch spinner.
+            moving |= screen == HOME_SETTINGS && Updates.percent(updates) >= 0;   // the Updates row's download bar
             for (int i = 0; i < pop.length; i++) {
                 pop[i].target = i == focus && i < rowCount() ? 1 : 0;
                 moving |= pop[i].step(dt);
@@ -2712,6 +2713,19 @@ public class SettingsActivity extends Activity {
                     LIST_X * k + 30 * k, hy, hint);
         }
 
+        /** The download's bar: the row's foot, faint, up to the percent that has come (brighter as it fills). */
+        private void drawDownloadBar(Canvas c, float focused) {
+            int percent = Updates.percent(updates);
+            if (percent < 0) return;
+            Paint bar = rowValueFit == null ? rowValue : rowValueFit;
+            float left = rowRect.left + 30 * k, right = rowRect.right - 30 * k;
+            float top = rowRect.bottom - 16 * k, bottom = rowRect.bottom - 10 * k;
+            bar.setColor(blend(0x26FFFFFF, 0x261C1C1E, focused));
+            c.drawRoundRect(left, top, right, bottom, 3 * k, 3 * k, bar);
+            bar.setColor(blend(0xB3FFFFFF, 0xCC1C1C1E, focused));
+            c.drawRoundRect(left, top, left + (right - left) * percent / 100f, bottom, 3 * k, 3 * k, bar);
+        }
+
         private void drawList(Canvas c) {
             clampHomeScroll();
             boolean keys = screen == REMOTE_KEYS;
@@ -2743,6 +2757,8 @@ public class SettingsActivity extends Activity {
                             blend(watchOff ? 0x33FFFFFF : 0x66FFFFFF, watchOff ? 0x331C1C1E : 0x991C1C1E, f));
                     right -= cw + 16 * k;
                 }
+                // The Updates row while an update downloads: a bar along the row's foot, filling as it comes.
+                if (!keys && full(from + i) == updatesRow()) drawDownloadBar(c, f);
                 // A long value (an update that failed, a city) stops short of its label.
                 float room = right - rowRect.left - 70 * k - rowLabel.measureText(labels[from + i]);
                 c.drawText(TextUtils.ellipsize(values[from + i], rowValueFit, room, TextUtils.TruncateAt.END).toString(),

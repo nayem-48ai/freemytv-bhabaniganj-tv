@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.freemytv"
-    android:versionCode="12"
-    android:versionName="2.5">
+    android:versionCode="13"
+    android:versionName="2.6">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -334,6 +334,13 @@
         <service
             android:name=".SleepOverlay"
             android:process=":sleep"
+            android:exported="false" />
+
+        <!-- An update's progress over the app in front: checking, the download's percent, ready. A process of its
+             own, like the sleep timer's: it only reads Updates' state file. -->
+        <service
+            android:name=".UpdateOverlay"
+            android:process=":update"
             android:exported="false" />
 
         <!-- A remote button set to Sleep Timer (RemoteKeys, from :keys): the timer and its settings live in :home. -->

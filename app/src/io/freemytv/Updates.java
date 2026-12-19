@@ -120,14 +120,28 @@ final class Updates {
         }
         //noinspection ResultOfMethodCallIgnored
         tmp.renameTo(f);
+        // What runs over the apps (a check, the download's percent) is told after each write; a phone-only build has
+        // no overlay and takes the row in Home Settings instead.
+        if (takesReleases(c)) UpdateOverlay.watch(c);
     }
 
     private static void set(Context c, String state, String version, String error) {
         set(c, state, version, error, null, null);
     }
 
-    /** The new state, plus one more field (`key`, when not null) in the same write. */
-    private static void set(Context c, String state, String version, String error, String key, String value) {
+    /** A download under way: its state and, beside it, how big it is and how much has come. */
+    private static synchronized void progress(Context c, String version, long done, long total) {
+        JSONObject o = state(c);
+        try {
+            o.put("state", DOWNLOADING).put("version", version).put("error", "").put("at", System.currentTimeMillis())
+                    .put("bytes", total).put("done", done);
+        } catch (org.json.JSONException ignored) {
+        }
+        save(c, o);
+    }
+
+    /** The new state, plus one more field (key, when not null) in the same write. */
+    private static void set(Context c, String state, String version, String error, String key, Object value) {
         JSONObject o = state(c);
         try {
             o.put("state", state).put("version", version).put("error", error).put("at", System.currentTimeMillis());
@@ -148,13 +162,25 @@ final class Updates {
         return READY.equals(o.optString("state")) && compare(o.optString("version"), installed) > 0;
     }
 
+    /** How much of a download has come: 0 to 100, or -1 when that isn't known (a check, or before the first bytes). */
+    static int percent(JSONObject o) {
+        long total = o.optLong("bytes");
+        if (!DOWNLOADING.equals(o.optString("state")) || total <= 0) return -1;
+        long done = Math.max(0, Math.min(total, o.optLong("done")));
+        return (int) (100 * done / total);
+    }
+
     /** Home Settings' Updates row: what the last check found, or what to press. */
     static String summary(JSONObject o, String installed) {
         String v = o.optString("version");
         if (READY.equals(o.optString("state")) && !ready(o, installed)) return Ui.tr("Up to date");
         switch (o.optString("state")) {
             case CHECKING: return busy(o) ? Ui.tr("Checking…") : Ui.tr("Check now");
-            case DOWNLOADING: return busy(o) ? Ui.tr("Downloading…") : Ui.tr("Check now");
+            case DOWNLOADING: {
+                if (!busy(o)) return Ui.tr("Check now");
+                int percent = percent(o);
+                return percent < 0 ? Ui.tr("Downloading…") : Ui.tr("Downloading…") + " " + percent + "%";
+            }
             // No check for over a week (no network for the week's, or a build made on a computer): asks again.
             case CURRENT: return System.currentTimeMillis() - o.optLong("at") < WEEK + 24 * 3600_000L ? Ui.tr("Up to date") : Ui.tr("Check now");
             case BUILD: return Ui.trf("{version} is out: build it again", "version", v);
@@ -225,7 +251,7 @@ final class Updates {
             }
             File apk = new File(dir(c), name);
             if (!apk.exists()) {
-                set(c, DOWNLOADING, version, "");
+                set(c, DOWNLOADING, version, "", "bytes", size);
                 download(c, version, url, digest, size, apk);
                 AppLog.w("update: downloaded " + version + " (" + apk.length() / 1024 + " KB), size and SHA-256 as GitHub's");
             }
@@ -319,9 +345,9 @@ final class Updates {
                     if (total > size) throw new IOException("the download is larger than GitHub says");
                     sha.update(buffer, 0, n);
                     out.write(buffer, 0, n);
-                    if (System.currentTimeMillis() - said > 5000) {   // still under way (busy), on a slow network
+                    if (System.currentTimeMillis() - said > 1000) {   // still under way (busy), and where it is
                         said = System.currentTimeMillis();
-                        set(c, DOWNLOADING, version, "");
+                        progress(c, version, total, size);
                     }
                 }
             }
