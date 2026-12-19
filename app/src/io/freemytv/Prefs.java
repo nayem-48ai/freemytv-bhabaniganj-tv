@@ -30,6 +30,8 @@ final class Prefs {
 
     /** Remote keys we handle, with the app each opens until the user picks another. Codes read from the TCL's log. */
     static final int KEY_NETFLIX = 4062, KEY_YOUTUBE = 190, KEY_PRIME = 4099, KEY_TCL_CHANNEL = 4020;
+    /** HiDPT's Netflix button (585 or 2020, RemoteKeys). */
+    static final int KEY_HIDPT_NETFLIX = RemoteKeys.KEY_HIDPT_NETFLIX;
     /** TCL's Settings button: NOTIFICATION, which only Google TV's home app (off in our mode) answers. */
     static final int KEY_TCL_SETTINGS = KeyEvent.KEYCODE_NOTIFICATION;
     /** A TCL Settings button's value that opens our quick settings panel over what's playing. */
@@ -135,6 +137,7 @@ final class Prefs {
                     KEY_PHILIPS_YOUTUBE, KEY_PHILIPS_PRIME}
             : RemoteKeys.HISENSE ? new int[] {KEY_HISENSE_PRIME, KEY_HISENSE_YOUTUBE, KEY_HISENSE_DISNEY,
                     KEY_HISENSE_APPS, KEY_HISENSE_SETTINGS, KEY_HISENSE_PROFILE}
+            : RemoteKeys.HIDPT ? new int[] {KEY_HIDPT_NETFLIX}
             : RemoteKeys.SONY
             ? new int[] {KEY_SONY_CORE, KEY_SONY_NETFLIX, KEY_SONY_DISNEY, KEY_SONY_PRIME, KEY_SONY_YOUTUBE, KEY_SONY_CRUNCHYROLL,
                     KEY_SONY_PLAY, KEY_SONY_LIV, KEY_SONY_SETTINGS}
@@ -348,6 +351,10 @@ final class Prefs {
     /** The drawer's Bluetooth audio group: paired speakers and headphones, connected or not (off by default). */
     static boolean bluetoothAudio() { return sp().getBoolean("bluetoothaudio", false); }
     static void setBluetoothAudio(boolean on) { put("bluetoothaudio", on); }
+
+    /** Whether the HiDPT remote's Netflix button opens WalaTV. Off: the button is the TV's own again. */
+    static boolean netflixToWala() { return sp().getBoolean("netflixtowala", true); }
+    static void setNetflixToWala(boolean on) { put("netflixtowala", on); }
 
     /** Background blur: 0 low, 1 medium (how it always was), 2 high. */
     static int blur() { return Math.max(0, Math.min(2, sp().getInt("blur", 1))); }
@@ -672,6 +679,10 @@ final class Prefs {
                 case KEY_PHILIPS_SETTINGS: return "com.android.tv.settings";
                 default: return "";   // the app buttons go on working through Philips' receiver
             }
+        }
+        if (RemoteKeys.HIDPT) {
+            // The Netflix button opens WalaTV (the person's live TV), not the TV's own Netflix.
+            return keyCode == KEY_HIDPT_NETFLIX ? "com.walatv.app" : "";
         }
         if (RemoteKeys.HISENSE) {
             switch (keyCode) {

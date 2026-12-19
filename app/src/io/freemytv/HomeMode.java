@@ -745,7 +745,8 @@ final class HomeMode {
     static void ensureRemoteServiceNow(Context app) {
         if (!RemoteKeys.supported() || !FREE.equals(state(app).optString("mode"))) return;
         try (Adb adb = Adb.connect(app, 10_000, null)) {
-            remoteService(app, adb, RemoteKeys.serviceWanted());
+            // HIDPT: the Netflix button needs the key filter even when every other button is off.
+            remoteService(app, adb, RemoteKeys.serviceWanted() || RemoteKeys.HIDPT && Prefs.netflixToWala());
         } catch (IOException e) {
             AppLog.w("remote buttons service: " + e.getMessage());
         }
@@ -1466,7 +1467,7 @@ final class HomeMode {
      * screen off and it still on, its RecoveryActivity takes the Home button, and a restart there factory-reset a Xiaomi
      * (CleanYourTV, MiTV-MOSR4). Android's bare "fallback home" is never turned off.
      */
-    private static List<String> targets(String home, String dream, boolean setupHome) {
+    static List<String> targets(String home, String dream, boolean setupHome) {
         List<String> out = new ArrayList<>();
         String homePkg = home.contains("FallbackHome") ? null : packageOf(home);
         if (setupHome) out.add(GOOGLE_SETUP);
@@ -1485,7 +1486,7 @@ final class HomeMode {
     }
 
     /** The home screen in use now ("package/activity"): the HOME role holder, among the TV's home screens. */
-    private static String currentHome(Adb adb) throws IOException {
+    static String currentHome(Adb adb) throws IOException {
         String holder = homeHolder(adb);
         if (holder.isEmpty() || holder.contains(PKG)) return null;
         String list = adb.shell("cmd package query-activities --brief --user 0 -a android.intent.action.MAIN"
@@ -1629,7 +1630,7 @@ final class HomeMode {
     }
 
     /** Whether Google TV's setup app is one of the home screens (its RecoveryActivity), so it must go off too. */
-    private static boolean setupIsHome(Adb adb) throws IOException {
+    static boolean setupIsHome(Adb adb) throws IOException {
         return adb.shell("cmd package query-activities --brief --user 0 -a android.intent.action.MAIN"
                 + " -c android.intent.category.HOME").contains(GOOGLE_SETUP + "/");
     }
@@ -1638,7 +1639,7 @@ final class HomeMode {
      * Apps that saved a Wi-Fi network ("cname" in the Wi-Fi service's list of saved networks), or null when the Wi-Fi
      * service didn't answer (some firmware turns its dumps off): then nobody can tell.
      */
-    private static Set<String> wifiOwners(Adb adb) throws IOException {
+    static Set<String> wifiOwners(Adb adb) throws IOException {
         String out = adb.shell("dumpsys wifi | grep -o -E 'cname=[^ ]*|^Wi-Fi is [a-z]+'");
         if (!out.contains("cname=") && !out.contains("Wi-Fi is")) return null;
         Set<String> owners = new HashSet<>();
@@ -1688,7 +1689,7 @@ final class HomeMode {
     }
 
     /** The system's default screensaver ("package/service"), or "". */
-    private static String defaultDream(Adb adb) throws IOException {
+    static String defaultDream(Adb adb) throws IOException {
         String d = adb.shell("settings get secure screensaver_default_component").trim();
         return d.contains("/") && !d.startsWith(PKG + "/") ? safeComponent(d) : "";
     }
@@ -1705,7 +1706,7 @@ final class HomeMode {
     }
 
     /** Packages the shell sees (all; "-d" = only the disabled ones). The app alone can't see the ones it doesn't declare. */
-    private static Set<String> packages(Adb adb, String flags) throws IOException {
+    static Set<String> packages(Adb adb, String flags) throws IOException {
         Set<String> out = new HashSet<>();
         for (String line : adb.shell("pm list packages " + flags).split("\n")) {
             line = line.trim();

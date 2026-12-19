@@ -39,6 +39,11 @@ final class RemoteKeys {
     private RemoteKeys() {}
 
     /** Some TCL remotes (BT_RC833) send TCL's own YouTube key instead of BUTTON_3: the same button. */
+    /**
+     * HiDPT / HiSilicon boxes (hi352l): the remote's Netflix button arrives as 585 (Vendor_0001_Product_0001.kl,
+     * VS_APP_NETFLIX) or as 2020 from the key mapper on some builds. Both are the same button.
+     */
+    static final int KEY_HIDPT_NETFLIX = 2020, KEY_HIDPT_NETFLIX_ALT = 585;
     private static final int KEY_YOUTUBE_TCL = 4065;
     /**
      * TCL's Android 11 (Smart TV Pro, remote TCL_RC902V) sends its Settings button as TCL's own TCL_SET (Linux key 233)
@@ -53,7 +58,7 @@ final class RemoteKeys {
      * Vestel builds TVs sold under other brands (F&U...), so BRAND varies: check the maker too.
      */
     static final boolean TCL = is("TCL"), VESTEL = is("Vestel"), KTC = is("KTC"), SONY = is("Sony"), FORMOVIE = is("Formovie"),
-            HISENSE = is("Hisense");
+            HISENSE = is("Hisense"), HIDPT = is("HiDPT") || is("Hisilicon") || "hi352l".equals(Build.MODEL);
     static final boolean CHROMECAST_SABRINA = SabrinaRemote.supported(Build.DEVICE, Build.MODEL);
     static final boolean GOOGLE_STREAMER = is("Google") && Build.MODEL.equals("Google TV Streamer");
     /**
@@ -107,7 +112,7 @@ final class RemoteKeys {
     private static long lastDown;
 
     static boolean supported() {
-        return TCL || STEM_NETFLIX || KTC || SONY || XIAOMI || XIAOMI_AFKR0 || HISENSE || CHROMECAST_SABRINA
+        return TCL || STEM_NETFLIX || KTC || SONY || XIAOMI || XIAOMI_AFKR0 || HISENSE || HIDPT || CHROMECAST_SABRINA
                 || GOOGLE_STREAMER || ONN || JVC_SKYWORTH || PHILIPS_GTV;
     }
 
@@ -152,6 +157,11 @@ final class RemoteKeys {
         }
         int keyCode = TCL && e.getKeyCode() == KEY_YOUTUBE_TCL ? Prefs.KEY_YOUTUBE
                 : TCL && e.getKeyCode() == KEY_SETTINGS_TCL ? Prefs.KEY_TCL_SETTINGS : e.getKeyCode();
+        // HiDPT: the Netflix button opens WalaTV, unless the person turned it off (then it is the TV's button).
+        if (HIDPT && (keyCode == KEY_HIDPT_NETFLIX || keyCode == KEY_HIDPT_NETFLIX_ALT)) {
+            if (!Prefs.netflixToWala()) return false;
+            keyCode = KEY_HIDPT_NETFLIX;
+        }
         if (JVC_SKYWORTH) {
             if (SkyworthRemote.settings(keyCode)) keyCode = Prefs.KEY_JVC_SETTINGS;
             else if (SkyworthRemote.shortcut(keyCode, e.getScanCode())) keyCode = Prefs.KEY_JVC_SHORTCUT;

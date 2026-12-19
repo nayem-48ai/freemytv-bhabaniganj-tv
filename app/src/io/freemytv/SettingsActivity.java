@@ -1042,9 +1042,10 @@ public class SettingsActivity extends Activity {
          *  exportRow, keyRow...). */
         private static final int DARK_FROM_ROW = 3, DARK_UNTIL_ROW = 4, BLUR_ROW = 5, CLOCK_ROW = 6, PHOTOS_ROW = 7,
                 SOUNDS_ROW = 8, TOP_ROW = 9, PICKS_ROW = 10, WATCH_ROW = 11, SAVER_ROW = 12, ANDROID_APPS_ROW = 13,
-                FOLDERS_ROW = 14, STATUS_ICONS_ROW = 15, BLUETOOTH_ROW = 16, RECENTS_ROW = 17, POWER_ON_ROW = 18,
-                LIVE_BUTTON_ROW = 19, BURN_IN_ROW = 20, WEATHER_ROW = 21, CITY_ROW = 22, FORECAST_ROW = 23, PLAYING_ROW = 24,
-                HOME_ROW = Config.HOME_ASSISTANT ? 25 : -1, QUOTES_ROW = Config.HOME_ASSISTANT ? 26 : 25,
+                FOLDERS_ROW = 14, STATUS_ICONS_ROW = 15, NETFLIX_BUTTON_ROW = 16, BLUETOOTH_ROW = 17, RECENTS_ROW = 18,
+                POWER_ON_ROW = 19, LIVE_BUTTON_ROW = 20, BURN_IN_ROW = 21, WEATHER_ROW = 22, CITY_ROW = 23,
+                FORECAST_ROW = 24, PLAYING_ROW = 25, HOME_ROW = Config.HOME_ASSISTANT ? 26 : -1,
+                QUOTES_ROW = Config.HOME_ASSISTANT ? 27 : 26,
                 FX_ROW = QUOTES_ROW + 1, COIN_ROWS = FX_ROW + 1;
         /** No "home" on Xiaomi TVs: their remote sends one Home press as a burst of presses (HomeView.BURST_MS). */
         private static final String[] RECENTS = RemoteKeys.XIAOMI ? new String[] {"off", "drawer"}
@@ -1117,6 +1118,7 @@ public class SettingsActivity extends Activity {
             l.add(Ui.tr("Android apps"));
             l.add(Ui.tr("Folders in All Apps"));
             l.add(Ui.tr("Status icons"));   // before the weather widget: City and Forecast are the widget's
+            l.add(Prefs.netflixToWala() ? Ui.tr("Netflix button opens WalaTV") : Ui.tr("Netflix button - TV mode"));
             l.add(Ui.tr("Bluetooth audio"));
             l.add(Ui.tr("Recent Apps"));
             l.add(Ui.tr("At power-on"));
@@ -1258,6 +1260,7 @@ public class SettingsActivity extends Activity {
             v[FOLDERS_ROW] = onOff(Prefs.appFolders());
             v[STATUS_ICONS_ROW] = onOff(Prefs.statusIcons());
             v[BURN_IN_ROW] = onOff(Prefs.burnIn());
+            v[NETFLIX_BUTTON_ROW] = onOff(Prefs.netflixToWala());
             v[BLUETOOTH_ROW] = onOff(Prefs.bluetoothAudio());
             v[WEATHER_ROW] = onOff(Prefs.weather());
             v[CITY_ROW] = !cityStatus.isEmpty() ? cityStatus : Prefs.city().isEmpty() ? "—" : Prefs.city();
@@ -1555,6 +1558,7 @@ public class SettingsActivity extends Activity {
                     Ui.tr("Netflix button"), Ui.tr("YouTube button"), Ui.tr("Prime Video button")};
             if (RemoteKeys.HISENSE) return new String[] {Ui.tr("Prime Video button"), Ui.tr("YouTube button"),
                     Ui.tr("Disney+ button"), Ui.tr("All Apps button"), Ui.tr("Settings button"), Ui.tr("Profile button")};
+            if (RemoteKeys.HIDPT) return new String[] {Ui.tr("Netflix button")};
             if (RemoteKeys.VESTEL) return new String[] {Ui.tr("Netflix button"), Ui.tr("YouTube button"),
                     Ui.tr("Prime Video button"), Ui.tr("Google Play button")};
             if (RemoteKeys.STEM_NETFLIX) return new String[] {Ui.tr("Netflix button")};
@@ -1759,6 +1763,9 @@ public class SettingsActivity extends Activity {
                     if (on) requestBluetooth();
                     break;
                 }
+                case NETFLIX_BUTTON_ROW:   // the key service reads it on every press: nothing to redraw
+                    Prefs.setNetflixToWala(!Prefs.netflixToWala());
+                    return;
                 case BLUETOOTH_ROW:   // the drawer reads the paired speakers while it's open
                     Prefs.setBluetoothAudio(!Prefs.bluetoothAudio());
                     return;
