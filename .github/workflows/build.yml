@@ -67,4 +67,9 @@ jobs:
             Free My TV APK, signed with the project key: updates install over the app already on the TV.
 
             The phone app (Free My TV Phone) reads this release for installs and updates.
+
+            2.9 (16) adds the WalaTV ops the phone's new WalaTV screen sends: "walatv-prefs" hides the promo channel,
+            turns off auto-play on open and auto-fastest (the same edit the setup script did on a computer), and
+            "walatv-activate" now includes that edit and maps the Netflix button. walatv-status also reports whether
+            the promo channel is hidden.
           fail_on_unmatched_files: true

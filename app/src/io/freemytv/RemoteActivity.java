@@ -110,6 +110,7 @@ public class RemoteActivity extends Activity {
             case "settings-put": return settingsPut(c, inPath);
             case "walatv-status": return walatvStatus(c);
             case "walatv-activate": return walatvActivate(c, inPath);
+            case "walatv-prefs": return walatvPrefs(c);
             case "photo-put": return photoPut(c, inPath);
             default: return error("", "unknown op \"" + op + "\"");
         }
@@ -308,6 +309,9 @@ public class RemoteActivity extends Activity {
             out.put("plan", plan.isEmpty() ? "free" : plan);
             out.put("paid", "paid".equals(plan) && !off);
             out.put("licenseKey", between(xml, "name=\"license_key\"", "<").trim());
+
+            String prefs = adb.shell("cat /data/data/" + WALATV + "/shared_prefs/walatv.xml 2>/dev/null");
+            out.put("promoHidden", prefs.contains("hidden_channels") && prefs.contains("WalaTV Promo"));
         } catch (IOException e) {
             out.put("adb", false).put("adbError", e.getMessage());
         }
@@ -352,6 +356,80 @@ public class RemoteActivity extends Activity {
         return out;
     }
 
+    /**
+     * The TV-side half of "hide the promo channel": the same edits extras/setup-walatv.sh does with python on a computer,
+     * here in Java so the phone only has to send an op. Auto-play on open and auto-fastest link switching are turned off
+     * with it, for the same reason: the TV opens on the last channel the person chose, not on an ad.
+     *
+     * <p>Root is needed to read and write WalaTV's private folder; the phone runs `adb root` before this op (as it does
+     * for activation). A TV that can't give root gets an honest error instead of an answer that only looks successful.
+     */
+    private static JSONObject walatvPrefs(Context c) throws IOException, JSONException {
+        JSONObject out = new JSONObject();
+        try (Adb adb = Adb.connect(c, 5000, null)) {
+            String uid = between(adb.shell("dumpsys package " + WALATV + " | grep -m1 userId="), "userId=", "");
+            if (uid.isEmpty()) return error("", "WalaTV isn't installed on the TV");
+            String prefs = "/data/data/" + WALATV + "/shared_prefs/";
+            String xml = adb.shell("cat " + prefs + "walatv.xml 2>/dev/null");
+            if (!xml.contains("<map")) return error("", "WalaTV's preferences can't be read (root is needed)");
+            String edited = hidePromo(xml);
+            if (edited.equals(xml.trim())) {
+                out.put("ok", true).put("changed", false).put("promoHidden", true);
+                return out;
+            }
+            File tmp = save(c, "walatv-prefs.xml", edited.getBytes(StandardCharsets.UTF_8));
+            adb.shell("cp " + tmp.getAbsolutePath() + " " + prefs + "walatv.xml");
+            adb.shell("chown " + uid + ":" + uid + " " + prefs + "walatv.xml");
+            adb.shell("chmod 660 " + prefs + "walatv.xml");
+            adb.shell("rm -f " + tmp.getAbsolutePath());
+            out.put("ok", true).put("changed", true).put("promoHidden", true);
+        } catch (IOException e) {
+            out.put("ok", false).put("error", e.getMessage());
+        }
+        return out;
+    }
+
+    /** Removes the remembered last channel and speed-test caches, and adds the promo channel to the hidden set. */
+    private static String hidePromo(String xml) {
+        String s = xml.trim();
+        // last_channel_id (auto-play on open), dead_/spd_/link_idx_ (the measured link speeds) and spd_channels.
+        s = strip(s, "string", name -> name.equals("last_channel_id") || name.startsWith("dead_")
+                || name.startsWith("spd_") || name.startsWith("link_idx_"));
+        s = strip(s, "set", name -> name.equals("spd_channels"));
+
+        // auto_fastest=false: both the written form and a missing boolean are handled.
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("<boolean\\s+name=\"auto_fastest\"\\s+value=\"true\"\\s*/?>").matcher(s);
+        s = m.replaceAll("<boolean name=\"auto_fastest\" value=\"false\" />");
+        if (!s.contains("name=\"auto_fastest\"")) s = s.replace("<map>", "<map>\n    <boolean name=\"auto_fastest\" value=\"false\" />");
+
+        // hidden_channels: add the promo to the existing set, or make the set when this WalaTV has none yet.
+        java.util.regex.Matcher set = java.util.regex.Pattern
+                .compile("<set\\s+name=\"hidden_channels\"[^>]*>(.*?)</set>", java.util.regex.Pattern.DOTALL).matcher(s);
+        if (set.find()) {
+            if (!set.group(1).contains(">WalaTV Promo<")) {
+                s = s.substring(0, set.end(1)) + "\n        <string>WalaTV Promo</string>" + s.substring(set.end(1));
+            }
+        } else {
+            s = s.replace("</map>", "    <set name=\"hidden_channels\">\n        <string>WalaTV Promo</string>\n    </set>\n</map>");
+        }
+        return s;
+    }
+
+    /** Drops XML elements of `tag` whose `name` attribute matches, in both the closed and self-closing forms. */
+    private static String strip(String s, String tag, java.util.function.Predicate<String> drop) {
+        java.util.regex.Pattern p = java.util.regex.Pattern.compile("<" + tag + "\\s+name=\"([^\"]+)\"[^>]*?(?:/>|>.*?</" + tag + ">)",
+                java.util.regex.Pattern.DOTALL);
+        java.util.regex.Matcher m = p.matcher(s);
+        StringBuffer out = new StringBuffer();
+        while (m.find()) {
+            if (drop.test(m.group(1))) m.appendReplacement(out, "");
+            else m.appendReplacement(out, java.util.regex.Matcher.quoteReplacement(m.group()));
+        }
+        m.appendTail(out);
+        return out.toString();
+    }
+
     /** The text after `marker` in a one-line XML string element, up to the next `<` (or to `until` when given). */
     private static String between(String s, String marker, String until) {
         int at = s.indexOf(marker);
@@ -393,6 +471,16 @@ public class RemoteActivity extends Activity {
     }
 
     // MARK: - Files
+
+    /** A file in the app's own folder (the shell can copy it into WalaTV's private folder as root). */
+    static File save(Context c, String name, byte[] data) throws IOException {
+        File out = new File(externalDir(c), name);
+        try (FileOutputStream f = new FileOutputStream(out)) {
+            f.write(data);
+            f.getFD().sync();
+        }
+        return out;
+    }
 
     static File externalDir(Context c) {
         File dir = c.getExternalFilesDir(null);
