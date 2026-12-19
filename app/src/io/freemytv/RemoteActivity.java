@@ -39,6 +39,8 @@ import java.util.TreeSet;
  */
 public class RemoteActivity extends Activity {
     private static final String TAG = "FreeMyTV";
+    /** The logcat tag the phone reads its answers from (short: `logcat -s` filters on it). */
+    private static final String LOG_TAG = "FreeMyTVRemote";
 
     private static final String OUT = "remote-out.json";
     private static final String IN = "remote-in.json";
@@ -62,7 +64,7 @@ public class RemoteActivity extends Activity {
         new Thread(() -> {
             JSONObject result;
             try {
-                result = run(this, op);
+                result = run(this, op, getIntent().getStringExtra("in"));
             } catch (Throwable t) {   // never leave the phone waiting for a file that won't come
                 Log.w(TAG, "remote " + op + ": " + t);
                 result = error(token, t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage());
@@ -83,13 +85,13 @@ public class RemoteActivity extends Activity {
     }
 
     /** One request. Runs off the UI thread; every answer is a JSON object the phone reads. */
-    static JSONObject run(Context c, String op) throws IOException, JSONException {
+    static JSONObject run(Context c, String op, String inPath) throws IOException, JSONException {
         switch (op) {
             case "status": return status(c);
             case "clean": return switchTo(c, HomeMode.FREE);
             case "restore": return switchTo(c, HomeMode.ORIGINAL);
             case "settings-get": return settingsGet(c);
-            case "settings-put": return settingsPut(c);
+            case "settings-put": return settingsPut(c, inPath);
             case "walatv-status": return walatvStatus(c);
             case "walatv-activate": return walatvActivate(c);
             default: return error("", "unknown op \"" + op + "\"");
@@ -194,17 +196,23 @@ public class RemoteActivity extends Activity {
     // MARK: - Home Settings, through the same BackupRules as the TV's own export and import
 
     private static JSONObject settingsGet(Context c) throws JSONException {
-        // Backup.export writes freemytv-settings.json into the app's external folder, where the shell can read it.
+        // Backup.export writes freemytv-settings.json; it is read straight back, so the answer carries the settings.
         int count = Backup.export(c);
         JSONObject out = new JSONObject();
         out.put("ok", count >= 0).put("count", count).put("file", Backup.FILE);
-        if (count < 0) out.put("error", "couldn't write the settings file");
+        if (count < 0) {
+            out.put("error", "couldn't write the settings file");
+            return out;
+        }
+        JSONObject all = Backup.read(Backup.file(c));
+        if (all == null) out.put("ok", false).put("error", "the settings file couldn't be read back");
+        else out.put("settings", all);
         return out;
     }
 
-    private static JSONObject settingsPut(Context c) throws IOException, JSONException {
-        File f = new File(externalDir(c), IN);
-        if (!f.isFile()) return error("", "no " + IN + " in the app's folder");
+    private static JSONObject settingsPut(Context c, String inPath) throws IOException, JSONException {
+        File f = inPath == null || inPath.isEmpty() ? new File(externalDir(c), IN) : new File(inPath);
+        if (!f.isFile()) return error("", "no settings file to import");
         JSONObject all = Backup.read(f);
         if (all == null) return error("", "the file isn't a Free My TV settings file");
         int changed = Backup.apply(c, all);
@@ -312,18 +320,32 @@ public class RemoteActivity extends Activity {
         return dir == null ? c.getFilesDir() : dir;
     }
 
-    /** All or nothing: a half-written answer would leave the phone reading broken JSON. */
+    /**
+     * The answer, twice: as the file (easy to read on a rooted TV) and as logcat lines, which is what the phone
+     * actually reads. Reading the app's own folder needs root on newer Android; logcat needs nothing, so the phone
+     * works on a TV that was never rooted (except WalaTV's activation, which is root-only).
+     *
+     * <p>Each line is {@code FREEMYTV|<token>|<part>|<of>|<text>}. logcat cuts a line at about 4 KB, so the JSON goes
+     * in pieces of 1800 characters; the phone puts them back in order.
+     */
     private static void write(Context c, JSONObject result) {
+        String json = result.toString();
+        String token = result.optString("token", "");
         File dir = externalDir(c);
         File tmp = new File(dir, OUT + ".tmp");
         try (FileOutputStream out = new FileOutputStream(tmp)) {
-            out.write(result.toString().getBytes(StandardCharsets.UTF_8));
+            out.write(json.getBytes(StandardCharsets.UTF_8));
             out.getFD().sync();
+            if (!tmp.renameTo(new File(dir, OUT))) Log.w(TAG, "remote answer couldn't replace " + OUT);
         } catch (IOException e) {
             Log.w(TAG, "remote answer: " + e.getMessage());
-            return;
         }
-        if (!tmp.renameTo(new File(dir, OUT))) Log.w(TAG, "remote answer couldn't replace " + OUT);
+        int size = 1800;
+        int parts = Math.max(1, (json.length() + size - 1) / size);
+        for (int i = 0; i < parts; i++) {
+            int end = Math.min(json.length(), (i + 1) * size);
+            Log.i(LOG_TAG, "FREEMYTV|" + token + "|" + i + "|" + parts + "|" + json.substring(i * size, end));
+        }
     }
 
     private static JSONObject error(String token, String message) {
