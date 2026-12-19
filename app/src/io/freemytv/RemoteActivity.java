@@ -117,6 +117,13 @@ public class RemoteActivity extends Activity {
         int[] version = version(c);
         out.put("appVersionCode", version[0]);
 
+        // The phone's editors: the remote buttons this TV has (a keycode list, empty when it has none of ours) and the
+        // languages its catalogues cover. Neither is in the settings file, and both are the same with ADB off.
+        JSONArray keys = new JSONArray();
+        for (int code : Prefs.KEYS) keys.put(code);
+        out.put("keys", keys);
+        out.put("languages", new JSONArray(java.util.Arrays.asList(Ui.languages())));
+
         // What the phone can reach right now. The analysis needs the TV's own ADB; without it the phone can still show
         // the saved state, but nothing new can be read.
         try (Adb adb = Adb.connect(c, 5000, null)) {
