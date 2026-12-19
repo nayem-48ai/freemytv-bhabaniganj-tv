@@ -83,4 +83,7 @@ jobs:
 
             3.2 (19): the same Original-mode guard also runs when the icon reaches an already-running home (singleTask),
             not just a cold launch.
+
+            3.3 (20): the promo-hide edit keeps last_channel_id and link_idx_* so WalaTV opens the last channel the person
+            was watching (its normal behaviour) instead of its own home/channel list.
           fail_on_unmatched_files: true
